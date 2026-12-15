@@ -4,8 +4,15 @@ version = "0.1.0"
 description = "Small Windows companions for Diablo II Resurrected: run tracker overlay, two-PC pointer link, lag logger"
 requires-python = ">=3.12"
 dependencies = [
-  "pydantic-settings>=2.4",
+  # Pointer Link's tray icon. Windows-only, as the tool is; the Linux CI runner needs neither.
+  "pillow>=12.0; sys_platform == 'win32'",
+  "pystray>=0.19.5; sys_platform == 'win32'",
 ]
+
+# GUI scripts: Windows gives them no console window of their own.
+[project.gui-scripts]
+d2r-run-tracker = "d2r_tools.run_tracker:main"
+pointer-link = "d2r_tools.pointer_link:main"
 
 [project.optional-dependencies]
 # Host-only toolchain. Deliberately NOT installed into the container image — it is
@@ -28,6 +35,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["d2r_tools*"]
 
 [tool.pytest.ini_options]
 # `testpaths` is what keeps `scripts/hooks/tests/` out of the application suite —
@@ -49,8 +57,15 @@ markers = [
   "dashboard_perf: a dashboard's requests held to [dashboard] budget_ms (scripts/hooks/dashboard_tests.py)",
 ]
 
+[[tool.mypy.overrides]]
+# pystray ships no types, and neither package is installed on the Linux runner.
+module = ["pystray.*", "PIL.*"]
+ignore_missing_imports = true
+
 [tool.mypy]
 python_version = "3.12"
+# The overlays call `ctypes.windll` and `winreg`, which exist only in the Windows stubs.
+platform = "win32"
 warn_unused_ignores = true
 warn_redundant_casts = true
 # The one note mypy prints for every untyped function it skipped, on a clean run too:

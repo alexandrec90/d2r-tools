@@ -2,14 +2,54 @@
 
 Small Windows companions for Diablo II Resurrected: run tracker overlay, two-PC pointer link, lag logger
 
+None of them reads or changes the game: no memory access, no injection, no simulated input.
+Windows only.
+
+| Tool | Run it | What it does |
+| --- | --- | --- |
+| Run Tracker | `uv run d2r-run-tracker` | Always-on-top overlay with a run timer, averages, records and a drop log |
+| Pointer Link | `uv run pointer-link <other-pc-ip> [color]` | Shows another PC's mouse pointer on this screen as a ring |
+| Lag logger | `windows/d2r-lag.ps1`, `windows/d2r-report.ps1` | Samples latency every second while the game runs, then sums up each session |
+
+## Run Tracker
+
+Global hotkeys drive it. `Ctrl+Alt+N` ends the current run and starts the next,
+`Ctrl+Alt+D` logs a drop, and `Ctrl+Alt+?` lists the rest. The tray icon turns it on and off.
+
+- Runs, drops and settings are kept in `Documents\D2RunTracker`. Set `D2R_TRACKER_DIR` to
+  use another folder.
+- It adds itself to Windows startup on first launch. Untick "Launch at startup" in the tray
+  menu to stop that.
+- The game has to run windowed or borderless for the overlay to show on top.
+
+## Pointer Link
+
+Run it on both PCs, each given the other's IP address. Left-click the tray icon to show or
+hide the other PC's pointer, which starts hidden. `pointer-link --stop` ends it, and
+starting it again replaces the running copy.
+
+It sends the pointer position, and nothing else, over UDP port 47123, unencrypted. It
+ignores packets from any other address. Use it on a LAN or a VPN.
+
+## Lag logger
+
+`d2r-lag.ps1` exits at once unless `D2R.exe` is running, so schedule it every minute as
+SYSTEM. It writes `C:\ProgramData\netlog\d2r-YYYY-MM-DD.csv`. `-Router` sets your router's
+address. To read the result:
+
+```powershell
+powershell -NoProfile -File windows\d2r-report.ps1 -Days 1 -SpikeMs 150
+```
+
+## Development
+
 Generated from [devkit](https://github.com/alexandrec90/devkit)'s project
 template. The agent harness in `scripts/hooks/` is vendored from there — see
 `CLAUDE.md`, "Vendored agent harness".
 
-## Quick start
+### Quick start
 
 ```bash
-cp .env.example .env          # then fill in the placeholders
 uv sync --all-extras          # creates .venv from the committed uv.lock
 # no uv? pip install -e ".[dev]" works, but resolves fresh instead of from the lock
 pytest
@@ -22,8 +62,9 @@ runs any shared action here (`--help` names them), with its failure kept under `
 ## Layout
 
 ```text
-d2r_tools/                  application code
-tests/                tests
+d2r_tools/               the two Python tools; the *_store and *_protocol modules hold the logic
+windows/                 the PowerShell lag logger and report
+tests/                   tests; the ones marked `local` need a Windows desktop
 scripts/                 project scripts (Python, each with tests)
 scripts/hooks/           vendored agent harness — edit upstream in devkit
 .devkit.toml      the per-project harness seam (NOT vendored)

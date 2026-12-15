@@ -52,8 +52,12 @@ unfixable = ["RUF100"]
 # same subprocess allowances as `scripts/**`. These arrive vendored
 # from devkit, so this line must stay in step with devkit's own ruff.toml.
 ".claude/skills/**/*.py" = ["S603", "S607", "S310"]
-# Tests: asserts (S101) and hardcoded test passwords (S105).
-"tests/**/*.py" = ["S101", "S105"]
+# Pointer Link listens for the other PC, so it binds every interface (S104) and drops any
+# datagram not from that peer; its one subprocess is `taskkill` on an integer pid (S603).
+"d2r_tools/pointer_link.py" = ["S104", "S603"]
+# Tests: asserts (S101), hardcoded test passwords (S105), and fixed commands over this
+# repo's own files (S603).
+"tests/**/*.py" = ["S101", "S105", "S603"]
 "scripts/hooks/tests/**/*.py" = ["S101", "S105"]
 
 [format]

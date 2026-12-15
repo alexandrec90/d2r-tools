@@ -15,9 +15,32 @@
 # Module size -- `file_lines`, `imports`, `definitions` -- is advisory and never here.
 #
 # Regenerate only when adopting the gate: python scripts/hooks/structure_check.py --seed
+class_lines::d2r_tools/run_tracker.py::App = 469
+class_methods::d2r_tools/run_tracker.py::App = 28
+complexity::d2r_tools/run_tracker.py::handle = 32
+complexity::d2r_tools/run_tracker.py::render = 22
 dependency::pyproject.toml::mypy = 1
+dependency::pyproject.toml::pillow = 1
 dependency::pyproject.toml::pre-commit = 1
-dependency::pyproject.toml::pydantic-settings = 1
+dependency::pyproject.toml::pystray = 1
 dependency::pyproject.toml::pytest = 1
 dependency::pyproject.toml::pytest-cov = 1
 dependency::pyproject.toml::ruff = 1
+function_lines::d2r_tools/run_tracker.py::open_drop_popup = 85
+nesting_depth::d2r_tools/run_tracker.py::handle = 17
+nesting_depth::d2r_tools/run_tracker.py::make_icon = 5
+nesting_depth::d2r_tools/run_tracker.py::wndproc = 6
+
+# --- recorded growth ------------------------------------------------
+
+# 2026-12-15  recorded: Importing the existing run tracker and pointer link as they were written; pillow and pystray draw the pointer link tray icon
+#   class_lines::d2r_tools/run_tracker.py::App -> 469
+#   class_methods::d2r_tools/run_tracker.py::App -> 28
+#   complexity::d2r_tools/run_tracker.py::handle -> 32
+#   complexity::d2r_tools/run_tracker.py::render -> 22
+#   dependency::pyproject.toml::pillow -> 1
+#   dependency::pyproject.toml::pystray -> 1
+#   function_lines::d2r_tools/run_tracker.py::open_drop_popup -> 85
+#   nesting_depth::d2r_tools/run_tracker.py::handle -> 17
+#   nesting_depth::d2r_tools/run_tracker.py::make_icon -> 5
+#   nesting_depth::d2r_tools/run_tracker.py::wndproc -> 6

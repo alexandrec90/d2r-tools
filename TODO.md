@@ -11,11 +11,6 @@ because guessing them wrong is worse than leaving them blank.
       (once `DEVKIT_VERSION` is stamped it fails instead of skipping; to check
       drift on a machine with no devkit clone, `pre-commit run devkit-drift`)
 
-## First real work
-
-- [ ] Replace the placeholder in `d2r_tools/` with something that does the job
-- [ ] Delete `tests/test_smoke.py` once real tests exist
-
 ## Archive
 
 <!-- Completed items move here. -->
