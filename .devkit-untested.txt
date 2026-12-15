@@ -7,7 +7,6 @@
 # Regenerate only when adopting the gate: python scripts/hooks/untested_symbols.py --seed
 scripts/e2e.py::Case
 scripts/e2e.py::cases
-scripts/e2e.py::pytest_argv
 scripts/e2e.py::pytest_id
 scripts/e2e.py::run_env
 scripts/e2e.py::split_args

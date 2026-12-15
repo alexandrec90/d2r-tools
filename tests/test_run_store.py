@@ -10,6 +10,7 @@ from d2r_tools.run_store import (
     append_csv,
     fmt,
     match_area,
+    match_items,
     parse_time,
     read_csv,
     write_csv,
@@ -73,6 +74,24 @@ def test_parse_time(text, sec):
 )
 def test_match_area(text, area):
     assert match_area(text, "Custom") == area
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("  ", []),
+        ("zz", []),
+        ("BER", ["Ber Rune", "Berserker Axe"]),
+        ("so", ["Sol Rune", "The Stone (SoJ)", "Gheed's Reason"]),  # start, word, inside
+    ],
+)
+def test_match_items_ranks_the_start_of_a_name_first(text, found):
+    pool = ["Gheed's Reason", "The Stone (SoJ)", "Sol Rune", "Ber Rune", "Berserker Axe"]
+    assert match_items(text, pool) == found
+
+
+def test_match_items_stops_at_the_limit():
+    assert match_items("r", [f"Rune {n}" for n in range(9)], limit=2) == ["Rune 0", "Rune 1"]
 
 
 def test_csv_round_trip(tmp_path):
