@@ -207,4 +207,6 @@ def test_stop_running_forgets_a_pid_that_is_not_ours_to_kill(tmp_path):
 def test_each_tool_starts_by_module_name(module):
     """What the startup entry runs: the module must resolve from any folder."""
     code = f"import d2r_tools.{module} as m; assert callable(m.main)"
-    subprocess.run([sys.executable, "-c", code], check=True, cwd=os.environ["SYSTEMROOT"], timeout=60)
+    subprocess.run(
+        [sys.executable, "-c", code], check=True, cwd=os.environ["SYSTEMROOT"], timeout=60
+    )

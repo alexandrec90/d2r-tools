@@ -13,6 +13,7 @@ Stop:   tray menu > Quit, or pointer-link --stop
 Needs pystray + pillow for the tray icon. No other programs are read,
 opened or touched.
 """
+
 import contextlib
 import ctypes
 import os
@@ -27,17 +28,24 @@ import pystray
 from PIL import Image, ImageDraw, ImageFilter
 
 from d2r_tools.pointer_protocol import (
-    PORT, SIZE, decode, encode, parse_args, pid_file, read_pid, ring_position,
+    PORT,
+    SIZE,
+    decode,
+    encode,
+    parse_args,
+    pid_file,
+    read_pid,
+    ring_position,
 )
 
-SEND_HZ = 120          # pointer sample rate
-HEARTBEAT_S = 0.5      # resend even when still, so the peer knows we're alive
-RING = 5               # ring thickness in px
-KEY = "#010101"        # transparency key color (never drawn)
+SEND_HZ = 120  # pointer sample rate
+HEARTBEAT_S = 0.5  # resend even when still, so the peer knows we're alive
+RING = 5  # ring thickness in px
+KEY = "#010101"  # transparency key color (never drawn)
 
 user32 = ctypes.windll.user32
 try:
-    ctypes.windll.shcore.SetProcessDpiAwareness(2)   # real pixels, not scaled
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # real pixels, not scaled
 except (OSError, AttributeError):
     user32.SetProcessDPIAware()
 
@@ -51,9 +59,15 @@ SWP_NOSIZE, SWP_NOACTIVATE, SWP_SHOWWINDOW = 0x0001, 0x0010, 0x0040
 
 user32.GetWindowLongW.restype = ctypes.c_long
 user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
-user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
-                                ctypes.c_int, ctypes.c_int, ctypes.c_int,
-                                ctypes.c_uint]
+user32.SetWindowPos.argtypes = [
+    wintypes.HWND,
+    wintypes.HWND,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_uint,
+]
 
 
 def screen_size():
@@ -70,7 +84,7 @@ def sender(sock, peer):
         cur = (pt.x / w, pt.y / h)
         now = time.monotonic()
         if cur != last or now - last_t > HEARTBEAT_S:
-            with contextlib.suppress(OSError):   # network blip; keep going
+            with contextlib.suppress(OSError):  # network blip; keep going
                 sock.sendto(encode(cur), (peer, PORT))
             last, last_t = cur, now
         time.sleep(1 / SEND_HZ)
@@ -85,7 +99,7 @@ def receiver(sock, peer, state):
             continue
         pos = decode(data, addr[0], peer)
         if pos is None:
-            continue                      # ignore anything not from the peer
+            continue  # ignore anything not from the peer
         state["pos"] = pos
         state["t"] = time.monotonic()
 
@@ -95,9 +109,8 @@ def tray_image(color, on):
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     fill = color if on else "#808080"
-    arrow = [(12, 2), (12, 54), (25, 42), (34, 62), (44, 57),
-             (35, 38), (53, 38)]
-    d.polygon(arrow, fill=fill, outline="white", width=4)      # light edge
+    arrow = [(12, 2), (12, 54), (25, 42), (34, 62), (44, 57), (35, 38), (53, 38)]
+    d.polygon(arrow, fill=fill, outline="white", width=4)  # light edge
     # dark rim just outside the shape, so it shows on light taskbars too
     rim = img.getchannel("A").filter(ImageFilter.MaxFilter(5))
     out = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -121,12 +134,12 @@ def start_tray(state, color, quit_app):
         quit_app()
 
     menu = pystray.Menu(
-        pystray.MenuItem("Show other pointer", toggle, default=True,
-                         checked=lambda _i: state["on"]),
+        pystray.MenuItem(
+            "Show other pointer", toggle, default=True, checked=lambda _i: state["on"]
+        ),
         pystray.MenuItem("Quit", on_quit),
     )
-    icon = pystray.Icon("pointer_link", tray_image(color, False), label(),
-                        menu)
+    icon = pystray.Icon("pointer_link", tray_image(color, False), label(), menu)
     threading.Thread(target=icon.run, daemon=True).start()
     return icon
 
@@ -137,9 +150,18 @@ def stop_running(path):
     if pid is None:
         return
     subprocess.run(
-        [r"C:\Windows\System32\taskkill.exe", "/F", "/PID", str(pid),
-         "/FI", "IMAGENAME eq pythonw.exe"],
-        creationflags=subprocess.CREATE_NO_WINDOW, check=False, capture_output=True)
+        [
+            r"C:\Windows\System32\taskkill.exe",
+            "/F",
+            "/PID",
+            str(pid),
+            "/FI",
+            "IMAGENAME eq pythonw.exe",
+        ],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        check=False,
+        capture_output=True,
+    )
     path.unlink(missing_ok=True)
 
 
@@ -156,10 +178,9 @@ def main(argv=None):
     # Only once the port is ours: a failed start must not leave a dead pid behind.
     pid_path.parent.mkdir(parents=True, exist_ok=True)
     pid_path.write_text(str(os.getpid()))
-    state = {"pos": None, "t": 0.0, "on": False}   # starts off
+    state = {"pos": None, "t": 0.0, "on": False}  # starts off
     threading.Thread(target=sender, args=(sock, peer), daemon=True).start()
-    threading.Thread(target=receiver, args=(sock, peer, state),
-                     daemon=True).start()
+    threading.Thread(target=receiver, args=(sock, peer, state), daemon=True).start()
 
     root = tk.Tk()
     root.overrideredirect(True)
@@ -178,9 +199,11 @@ def main(argv=None):
 
     hwnd = user32.GetParent(root.winfo_id()) or root.winfo_id()
     ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
-    user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED |
-                          WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW |
-                          WS_EX_NOACTIVATE)
+    user32.SetWindowLongW(
+        hwnd,
+        GWL_EXSTYLE,
+        ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+    )
 
     shown = {"xy": None, "tick": 0}
 
@@ -192,13 +215,14 @@ def main(argv=None):
         shown["tick"] += 1
         # move when changed; re-assert topmost about once a second
         if xy != shown["xy"] or shown["tick"] % 120 == 0:
-            user32.SetWindowPos(hwnd, HWND_TOPMOST, xy[0], xy[1], 0, 0,
-                                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+            user32.SetWindowPos(
+                hwnd, HWND_TOPMOST, xy[0], xy[1], 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+            )
             shown["xy"] = xy
         root.after(8, tick)
 
     def quit_app():
-        state["quit"] = True              # tick() closes Tk from its thread
+        state["quit"] = True  # tick() closes Tk from its thread
 
     icon = start_tray(state, color, quit_app)
     tick()

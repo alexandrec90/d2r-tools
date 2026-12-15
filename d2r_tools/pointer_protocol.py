@@ -10,10 +10,10 @@ import struct
 from pathlib import Path
 
 PORT = 47123
-STALE_S = 1.5          # hide the ring if nothing heard for this long
-SIZE = 44              # ring window size in px
+STALE_S = 1.5  # hide the ring if nothing heard for this long
+SIZE = 44  # ring window size in px
 PACKET = struct.Struct("!ff")
-PARKED = (-SIZE * 4, -SIZE * 4)   # off-screen
+PARKED = (-SIZE * 4, -SIZE * 4)  # off-screen
 
 
 def encode(pos):

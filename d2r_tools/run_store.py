@@ -11,9 +11,20 @@ import time
 from pathlib import Path
 
 AREAS = [
-    "Mephisto", "Pindleskin", "Chaos Sanctuary", "Baal", "Cows",
-    "Travincal", "Flayer Jungle", "Countess", "Andariel", "Ancient Tunnels", "The Pit",
-    "Eldritch / Shenk", "Nihlathak", "Terror Zone",
+    "Mephisto",
+    "Pindleskin",
+    "Chaos Sanctuary",
+    "Baal",
+    "Cows",
+    "Travincal",
+    "Flayer Jungle",
+    "Countess",
+    "Andariel",
+    "Ancient Tunnels",
+    "The Pit",
+    "Eldritch / Shenk",
+    "Nihlathak",
+    "Terror Zone",
 ]
 
 MIN_RECORD_SECONDS = 10  # shorter runs (accidental double-press) never count as "best"
@@ -94,8 +105,8 @@ class Tracker:
     def __init__(self, area):
         self.session = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
         self.area = area
-        self.runs = []    # this session: dicts(area, run, seconds, started)
-        self.drops = []   # this session: dicts(area, run, item)
+        self.runs = []  # this session: dicts(area, run, seconds, started)
+        self.drops = []  # this session: dicts(area, run, item)
         self.start = None
         self.started_at = None
         self.paused_at = None
@@ -147,9 +158,14 @@ class Tracker:
         sec = self.elapsed()
         if save:
             started = self.started_at.isoformat(timespec="seconds")
-            self.runs.append({"area": self.area, "run": self.run_no, "seconds": sec, "started": started})
-            append_csv(RUNS_CSV, self.RUN_HDR, [
-                self.session, self.area, self.run_no, started, f"{sec:.1f}"])
+            self.runs.append(
+                {"area": self.area, "run": self.run_no, "seconds": sec, "started": started}
+            )
+            append_csv(
+                RUNS_CSV,
+                self.RUN_HDR,
+                [self.session, self.area, self.run_no, started, f"{sec:.1f}"],
+            )
             a = self.alltime.setdefault(self.area, [0, 0.0, 0, None])
             valid = sec >= MIN_RECORD_SECONDS
             self.new_record = valid and a[3] is not None and sec < a[3]
@@ -172,8 +188,12 @@ class Tracker:
 
     def log_drop(self, item):
         run = self.run_no if self.running else len(self.area_runs())
-        d = {"area": self.area, "run": run, "item": item,
-             "time": dt.datetime.now().isoformat(timespec="seconds")}
+        d = {
+            "area": self.area,
+            "run": run,
+            "item": item,
+            "time": dt.datetime.now().isoformat(timespec="seconds"),
+        }
         self.drops.append(d)
         append_csv(DROPS_CSV, self.DROP_HDR, [d["time"], self.session, d["area"], d["run"], item])
         self.alltime.setdefault(self.area, [0, 0.0, 0, None])[2] += 1
@@ -198,20 +218,37 @@ class Tracker:
 
     def reload_session(self):
         """Re-read this session's runs/drops after the CSVs were edited from the history window."""
-        self.runs = [{"area": r["area"], "run": int(r["run"]), "seconds": float(r["seconds"]),
-                      "started": r["started"]} for r in read_csv(RUNS_CSV) if r["session"] == self.session]
+        self.runs = [
+            {
+                "area": r["area"],
+                "run": int(r["run"]),
+                "seconds": float(r["seconds"]),
+                "started": r["started"],
+            }
+            for r in read_csv(RUNS_CSV)
+            if r["session"] == self.session
+        ]
         self.drops = []
         for d in read_csv(DROPS_CSV):
             if d["session"] == self.session:
-                self.drops.append({"area": d["area"], "run": int(d["run"]), "item": d["item"], "time": d["time"]})
+                self.drops.append(
+                    {"area": d["area"], "run": int(d["run"]), "item": d["item"], "time": d["time"]}
+                )
             if d["item"] not in self.known_items:
                 self.known_items.append(d["item"])
         self.load_alltime()
 
     def delete_run(self, r):
         self.runs = [x for x in self.runs if x is not r]
-        rows = [x for x in read_csv(RUNS_CSV)
-                if not (x["session"] == self.session and x["area"] == r["area"]
-                        and x["run"] == str(r["run"]) and x["started"] == r["started"])]
+        rows = [
+            x
+            for x in read_csv(RUNS_CSV)
+            if not (
+                x["session"] == self.session
+                and x["area"] == r["area"]
+                and x["run"] == str(r["run"])
+                and x["started"] == r["started"]
+            )
+        ]
         write_csv(RUNS_CSV, self.RUN_HDR, rows)
         self.load_alltime()  # best time may have changed

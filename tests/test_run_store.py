@@ -5,7 +5,15 @@ from pathlib import Path
 import pytest
 
 from d2r_tools import run_store
-from d2r_tools.run_store import Tracker, append_csv, fmt, match_area, parse_time, read_csv, write_csv
+from d2r_tools.run_store import (
+    Tracker,
+    append_csv,
+    fmt,
+    match_area,
+    parse_time,
+    read_csv,
+    write_csv,
+)
 
 
 class Clock:
