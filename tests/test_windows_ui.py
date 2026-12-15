@@ -5,6 +5,9 @@ Marked `local`: they need Tk, the tray and user32, so each imports its module in
 test. None may disturb a copy the owner has running: no hotkey is registered, the startup
 entry is never written, the data folder is a temporary one, and the tracker starts "off",
 which keeps its window hidden.
+
+Run them with `scripts/e2e.py`, or add `--capture=sys`: under pytest's default capture a
+second `Tk()` in one process fails at random.
 """
 
 import json
@@ -68,6 +71,36 @@ def test_history_edits_and_deletes_a_saved_run(tracker, monkeypatch):
     assert (row["area"], row["seconds"]) == ("Baal", "70.0")
     history.save(row, None)
     assert tracker.read_csv(tracker.run_store.RUNS_CSV) == []
+    app.quit()
+
+
+def test_the_drop_popup_logs_the_pick_or_the_text_as_typed(tracker, monkeypatch):
+    monkeypatch.setattr(tracker, "Tray", FakeTray)
+    monkeypatch.setattr(tracker, "force_foreground", lambda hwnd: None)  # leave the focus be
+    monkeypatch.setattr(tracker.tk.Entry, "focus_force", lambda entry: None)
+    app = tracker.App()
+
+    def open_with(text):
+        app.handle("drop", None)
+        assert isinstance(app.popup, tracker.DropPopup)
+        app.popup.prev = None
+        app.popup.text.set(text)
+        return app.popup
+
+    popup = open_with("ber")
+    app.handle("drop", None)
+    assert app.popup is popup, "a second press opens no second popup"
+    assert popup.found.get(0, "end")[:2] == ("Ber Rune", "Berserker Axe")
+    popup.move(1)
+    popup.accept()
+    assert app.popup is None
+    open_with("ber").accept(exact=True)
+    open_with("jah").close()
+    open_with("jah")
+    app.set_enabled(False)  # switching off drops an open popup
+    assert app.popup is None
+    drops = tracker.read_csv(tracker.run_store.DROPS_CSV)
+    assert [d["item"] for d in drops] == ["Berserker Axe", "ber"]
     app.quit()
 
 

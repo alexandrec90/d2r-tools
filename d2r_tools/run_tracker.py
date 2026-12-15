@@ -32,6 +32,7 @@ from d2r_tools.run_store import (
     Tracker,
     fmt,
     match_area,
+    match_items,
     parse_time,
     read_csv,
     write_csv,
@@ -768,6 +769,126 @@ class History:
         self.app.refresh_edit()
 
 
+# ------------------------------------------------------------- drop popup ---
+class DropPopup:
+    """Takes the keyboard from the game to log one drop, then gives it back."""
+
+    def __init__(self, app):
+        self.app = app
+        app.popup = self  # before `show` handles events: a second hotkey press may be one
+        self.prev = user32.GetForegroundWindow()
+        self.pool = app.t.known_items + [i for i in ITEMS if i not in app.t.known_items]
+        w = self.win = tk.Toplevel(app.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg=GOLD, padx=1, pady=1)
+        self.text = tk.StringVar(w)
+        self.build()
+        self.text.trace_add("write", self.refresh)
+        e = self.entry
+        e.bind("<Down>", lambda _: self.move(1))
+        e.bind("<Up>", lambda _: self.move(-1))
+        e.bind("<Tab>", lambda _: self.move(1))
+        e.bind("<Return>", lambda _: self.accept())
+        e.bind("<Shift-Return>", lambda _: self.accept(exact=True))
+        e.bind("<Escape>", lambda _: self.close())
+        self.show()
+
+    def build(self):
+        t = self.app.t
+        inner = tk.Frame(self.win, bg=BG, padx=8, pady=6)
+        inner.pack()
+        tk.Label(
+            inner,
+            text=f"Drop  ·  {t.area}" + (f" run {t.run_no}" if t.running else ""),
+            bg=BG,
+            fg=GOLD,
+            font=(FONT, 9, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+        self.entry = tk.Entry(
+            inner,
+            textvariable=self.text,
+            width=34,
+            font=(FONT, 11),
+            bg="#1c1c1c",
+            fg=FG,
+            insertbackground=FG,
+            relief="flat",
+        )
+        self.entry.pack(fill="x", pady=(4, 2))
+        self.found = tk.Listbox(
+            inner,
+            height=6,
+            font=(FONT, 10),
+            bg=BG,
+            fg=FG,
+            selectbackground="#3a3020",
+            selectforeground=GOLD,
+            relief="flat",
+            highlightthickness=0,
+            activestyle="none",
+            takefocus=0,
+        )
+        self.found.pack(fill="x")
+        tk.Label(
+            inner,
+            text="Enter = pick highlighted   Shift+Enter = exactly as typed   Esc = cancel",
+            bg=BG,
+            fg=DIM,
+            font=(FONT, 8),
+        ).pack(fill="x")
+
+    def show(self):
+        w, r = self.win, self.app.root
+        w.update_idletasks()
+        y = r.winfo_y() + r.winfo_height() + 6
+        if y + w.winfo_reqheight() > w.winfo_screenheight():
+            y = r.winfo_y() - w.winfo_reqheight() - 6
+        w.geometry(f"+{r.winfo_x()}+{y}")
+        w.update()
+        force_foreground(toplevel_hwnd(w))
+        self.entry.focus_force()
+        # Clicking back into the game closes the popup without logging.
+        w.after(400, lambda: w.bind("<FocusOut>", self.focus_lost))
+
+    def focus_lost(self, e):
+        if e.widget is self.entry and self.app.popup:
+            self.close()
+
+    def refresh(self, *_):
+        self.found.delete(0, "end")
+        for item in match_items(self.text.get(), self.pool):
+            self.found.insert("end", item)
+        if self.found.size():
+            self.found.selection_set(0)
+
+    def move(self, d):
+        lb = self.found
+        if lb.size():
+            cur = lb.curselection()
+            i = max(0, min(lb.size() - 1, (cur[0] if cur else -1) + d))
+            lb.selection_clear(0, "end")
+            lb.selection_set(i)
+            lb.see(i)
+        return "break"
+
+    def accept(self, exact=False):
+        sel = self.found.curselection()
+        self.close(self.text.get().strip() if exact or not sel else self.found.get(sel[0]))
+        return "break"
+
+    def close(self, item=None):
+        if item:
+            self.app.t.log_drop(item)
+            self.app.flash(f"logged: {item}", 3, GOLD)
+            self.app.refresh_edit()
+        self.app.popup = None
+        self.win.destroy()
+        if self.prev:
+            user32.SetForegroundWindow(self.prev)
+
+
 # -------------------------------------------------------------------- app ---
 SPOTS = ["top-center", "top-left", "top-right", "bottom-left", "bottom-right"]
 
@@ -909,7 +1030,7 @@ class App:
             if self.edit:
                 self.set_edit(False)
             if self.popup:
-                self.popup.destroy()
+                self.popup.win.destroy()
                 self.popup = None
             if self.t.running and not self.t.paused_at:
                 self.t.toggle_pause()
@@ -1206,129 +1327,9 @@ class App:
         if action in ("next", "stop", "undo", "area+", "area-"):
             self.refresh_edit()
 
-    # ---- drop entry popup
     def open_drop_popup(self):
-        if self.popup:
-            return
-        prev = user32.GetForegroundWindow()
-        p = self.popup = tk.Toplevel(self.root)
-        p.overrideredirect(True)
-        p.attributes("-topmost", True)
-        p.configure(bg=GOLD, padx=1, pady=1)
-        inner = tk.Frame(p, bg=BG, padx=8, pady=6)
-        inner.pack()
-        tk.Label(
-            inner,
-            text=f"Drop  ·  {self.t.area}" + (f" run {self.t.run_no}" if self.t.running else ""),
-            bg=BG,
-            fg=GOLD,
-            font=(FONT, 9, "bold"),
-            anchor="w",
-        ).pack(fill="x")
-        var = tk.StringVar()
-        e = tk.Entry(
-            inner,
-            textvariable=var,
-            width=34,
-            font=(FONT, 11),
-            bg="#1c1c1c",
-            fg=FG,
-            insertbackground=FG,
-            relief="flat",
-        )
-        e.pack(fill="x", pady=(4, 2))
-        lb = tk.Listbox(
-            inner,
-            height=6,
-            font=(FONT, 10),
-            bg=BG,
-            fg=FG,
-            selectbackground="#3a3020",
-            selectforeground=GOLD,
-            relief="flat",
-            highlightthickness=0,
-            activestyle="none",
-            takefocus=0,
-        )
-        lb.pack(fill="x")
-        tk.Label(
-            inner,
-            text="Enter = pick highlighted   Shift+Enter = exactly as typed   Esc = cancel",
-            bg=BG,
-            fg=DIM,
-            font=(FONT, 8),
-        ).pack(fill="x")
-
-        pool = self.t.known_items + [i for i in ITEMS if i not in self.t.known_items]
-
-        def refresh(*_):
-            s = var.get().strip().lower()
-            lb.delete(0, "end")
-            if not s:
-                return
-            starts = [i for i in pool if i.lower().startswith(s)]
-            words = [
-                i
-                for i in pool
-                if i not in starts
-                and any(w.startswith(s) for w in i.lower().replace("(", " ").split())
-            ]
-            contains = [i for i in pool if i not in starts and i not in words and s in i.lower()]
-            for i in (starts + words + contains)[:6]:
-                lb.insert("end", i)
-            if lb.size():
-                lb.selection_set(0)
-
-        def move(d):
-            if not lb.size():
-                return "break"
-            cur = lb.curselection()
-            i = max(0, min(lb.size() - 1, (cur[0] if cur else -1) + d))
-            lb.selection_clear(0, "end")
-            lb.selection_set(i)
-            lb.see(i)
-            return "break"
-
-        def close(item=None):
-            if item:
-                self.t.log_drop(item)
-                self.flash(f"logged: {item}", 3, GOLD)
-                self.refresh_edit()
-            self.popup = None
-            p.destroy()
-            if prev:
-                user32.SetForegroundWindow(prev)
-
-        def accept(exact=False):
-            sel = lb.curselection()
-            txt = var.get().strip()
-            close(txt if exact or not sel else lb.get(sel[0]))
-            return "break"
-
-        var.trace_add("write", refresh)
-        e.bind("<Down>", lambda _: move(1))
-        e.bind("<Up>", lambda _: move(-1))
-        e.bind("<Tab>", lambda _: move(1))
-        e.bind("<Return>", lambda _: accept())
-        e.bind("<Shift-Return>", lambda _: accept(exact=True))
-        e.bind("<Escape>", lambda _: close())
-
-        p.update_idletasks()
-        x = self.root.winfo_x()
-        y = self.root.winfo_y() + self.root.winfo_height() + 6
-        if y + p.winfo_reqheight() > p.winfo_screenheight():
-            y = self.root.winfo_y() - p.winfo_reqheight() - 6
-        p.geometry(f"+{x}+{y}")
-        p.update()
-        force_foreground(toplevel_hwnd(p))
-        e.focus_force()
-        # Clicking back into the game closes the popup without logging.
-        p.after(
-            400,
-            lambda: p.bind(
-                "<FocusOut>", lambda ev: self.popup and close() if ev.widget is e else None
-            ),
-        )
+        if not self.popup:
+            DropPopup(self)
 
     def run(self):
         self.root.mainloop()

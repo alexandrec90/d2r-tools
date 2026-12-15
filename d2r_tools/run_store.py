@@ -84,6 +84,21 @@ def match_area(text, current):
     return exact[0] if exact else starts[0] if s and len(starts) == 1 else None
 
 
+def match_items(text, pool, limit=6):
+    """The items `text` may mean, best first: name starts with it, a word does, it is inside."""
+    s = text.strip().lower()
+    if not s:
+        return []
+    starts = [i for i in pool if i.lower().startswith(s)]
+    words = [
+        i
+        for i in pool
+        if i not in starts and any(w.startswith(s) for w in i.lower().replace("(", " ").split())
+    ]
+    contains = [i for i in pool if i not in starts and i not in words and s in i.lower()]
+    return (starts + words + contains)[:limit]
+
+
 def parse_time(text):
     try:
         parts = [float(p) for p in text.strip().split(":")]
