@@ -16,6 +16,9 @@ that it is tried again. Windows does let a directory be renamed under a running
 interpreter, which would then import the new Python's packages. Otherwise the old `.venv`
 is moved aside in one rename, and moved back if uv fails.
 
+It also builds the small programs that give the tools their name and icon in Windows'
+Startup apps (`d2r_tools/launchers.py`), when they are not current.
+
 Stdlib only: the caller is the machine's Python.
 
 Usage:
@@ -33,6 +36,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from d2r_tools import launchers  # noqa: E402 - needs the repo root on sys.path first
+
 ARTIFACT = REPO_ROOT / "logs" / "deploy.log"
 # Ignored by git, so the checkout stays clean if some of the old `.venv` cannot be deleted.
 ASIDE = Path("logs") / "replaced-venv"
@@ -135,8 +143,19 @@ def deploy(checkout: Path, pin: str, runner: Runner = subprocess.run) -> tuple[i
     return 0, f"deploy: rebuilt .venv on Python {pin}, from {running}"
 
 
+def build_launchers(checkout: Path, runner: Runner = subprocess.run) -> tuple[int, str]:
+    """`(exit code, what to say)` for the programs Windows' Startup apps names the tools by."""
+    pythonw = checkout / ".venv" / "Scripts" / "pythonw.exe"
+    whys = [why for one in launchers.LAUNCHERS if (why := launchers.build(one, pythonw, runner))]
+    if whys:
+        return 1, "FAILED deploy::launchers - " + "; ".join(whys)
+    return 0, f"deploy: launchers are current in {launchers.folder()}"
+
+
 def main() -> int:
-    code, said = deploy(main_checkout(REPO_ROOT), pinned_python(REPO_ROOT))
+    checkout = main_checkout(REPO_ROOT)
+    steps = [deploy(checkout, pinned_python(REPO_ROOT)), build_launchers(checkout)]
+    code, said = max(c for c, _ in steps), "\n".join(s for _, s in steps)
     ARTIFACT.parent.mkdir(exist_ok=True)
     ARTIFACT.write_text(said + "\n", encoding="utf-8")
     # ASCII, so a cp1252 console cannot die printing what uv said.

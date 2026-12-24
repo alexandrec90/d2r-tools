@@ -25,7 +25,7 @@ import tkinter as tk
 import winreg
 from pathlib import Path
 
-from d2r_tools import run_store
+from d2r_tools import launchers, run_store
 from d2r_tools.run_store import (
     AREAS,
     MIN_RECORD_SECONDS,
@@ -403,6 +403,11 @@ def make_icon(on):
 
 
 def startup_command():
+    """The tracker's own program where `scripts/deploy.py` has built it, so Windows' Startup
+    apps shows its name and icon; else pythonw.exe, which shows there as Python."""
+    named = launchers.exe_path(launchers.TRACKER)
+    if named.exists():
+        return f'"{named}"'
     exe = Path(sys.executable)
     if exe.name.lower() == "python.exe":
         exe = exe.with_name("pythonw.exe")  # no console window

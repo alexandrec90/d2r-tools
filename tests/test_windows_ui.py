@@ -113,12 +113,24 @@ def test_the_tray_icon_comes_up_without_hotkeys_when_off(tracker, monkeypatch):
     tray.remove()
 
 
-def test_tracker_icons_key_names_and_startup_command(tracker):
+def test_the_startup_entry_names_the_tracker_where_its_program_is_installed(
+    tracker, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(tracker.sys, "executable", str(tmp_path / "python.exe"))
+    pythonw = tmp_path / "pythonw.exe"
+    assert tracker.startup_command() == f'"{pythonw}" -m d2r_tools.run_tracker'
+    named = tmp_path / "D2R Tools" / "D2R Run Tracker.exe"
+    named.parent.mkdir()
+    named.write_bytes(b"")
+    assert tracker.startup_command() == f'"{named}"'
+
+
+def test_tracker_icons_key_names_and_startup_state(tracker):
     assert tracker.make_icon(True)
     assert tracker.make_icon(False)
     assert tracker.key_name(*tracker.HOTKEYS["next"]) == "Ctrl+Alt+N"
     assert tracker.key_name(*tracker.HOTKEYS["keys"]) == "Ctrl+Alt+?"
-    assert tracker.startup_command().endswith("-m d2r_tools.run_tracker")
     assert tracker.startup_enabled() in (True, False)
 
 
