@@ -1,0 +1,21 @@
+# An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`).
+#
+# Reads the PRs Dependabot really opened on this repository. Its log says "Nothing to
+# update" for a group that matches no hook and for one whose hooks are all current, so only
+# the next bump of a hook shows whether the group holds it.
+
+request = "Dependabot: a `pre-commit` entry for `/`. It is weekly, has the same assignee, groups minor and patch updates, and leaves majors on their own (d2r-tools #21)."
+symptom = "In the entry's first run Dependabot found nothing for the `minor-and-patch` group and opened ruff-pre-commit v0.16.0 to 0.17.8, a minor bump, as a PR of its own, #22 (2026-12-24)."
+asked = "2026-12-24"
+# Nothing to judge until a hook this project pins next has a release.
+case = "hook_bump_prs"
+
+run = [
+  '"{python}" "{checkout}\checks\hook_bumps.py" --since 2026-12-24T09:00:00Z',
+]
+
+[measure.hook_bump_prs]
+min = 1
+
+[measure.minor_bumps_outside_the_group]
+max = 0

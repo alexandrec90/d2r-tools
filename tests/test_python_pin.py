@@ -43,9 +43,20 @@ def test_the_package_is_formatted_for_its_floor_not_the_pin():
     assert targets["d2r_tools/**/*.py"] == "py" + floor.replace(".", "")
 
 
-def test_dependabot_moves_the_hooks_but_not_devkits_own_rev():
+def _hooks_entry() -> str:
     text = (REPO_ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
     entries = re.split(r"^  - package-ecosystem: ", text, flags=re.M)[1:]
     hooks = [entry for entry in entries if entry.startswith("pre-commit\n")]
     assert len(hooks) == 1
-    assert '- dependency-name: "*devkit*"' in hooks[0]
+    return hooks[0]
+
+
+def test_dependabot_moves_the_hooks_but_not_devkits_own_rev():
+    assert '- dependency-name: "*devkit*"' in _hooks_entry()
+
+
+def test_dependabot_groups_the_hooks_by_name():
+    """`update-types` matches no rev that starts with `v`, so #22 came outside the group."""
+    group = _hooks_entry().partition("groups:")[2]
+    assert "update-types:" not in group
+    assert re.search(r'^ +patterns:\n +- "\*"$', group, flags=re.M)
