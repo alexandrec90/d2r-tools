@@ -146,6 +146,20 @@ def test_the_checkout_is_the_one_the_tree_hangs_off(tmp_path):
     assert deploy.main_checkout(tmp_path / ".claude" / "worktrees" / "deploy-1", git) == tmp_path
 
 
+@pytest.mark.parametrize(("why", "code"), [("", 0), ("no compiler", 1)])
+def test_the_launchers_start_the_checkouts_own_python(tmp_path, monkeypatch, why, code):
+    built = []
+
+    def build(launcher, pythonw, runner):
+        built.append(pythonw)
+        return why
+
+    monkeypatch.setattr(deploy.launchers, "build", build)
+    got, said = deploy.build_launchers(tmp_path)
+    assert got == code and why in said
+    assert set(built) == {tmp_path / ".venv" / "Scripts" / "pythonw.exe"} and len(built) == 2
+
+
 def test_the_install_cannot_edit_the_lockfile():
     assert "--frozen" in deploy.sync_argv("3.14")
 
@@ -155,7 +169,9 @@ def test_main_leaves_what_it_said_in_the_artifact(tmp_path, monkeypatch, capsys,
     artifact = tmp_path / "logs" / "deploy.log"
     monkeypatch.setattr(deploy, "ARTIFACT", artifact)
     monkeypatch.setattr(deploy, "main_checkout", lambda tree: tmp_path)
-    monkeypatch.setattr(deploy, "deploy", lambda checkout, pin: (code, "what uv said \u2502"))
+    monkeypatch.setattr(deploy, "deploy", lambda checkout, pin: (code, "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}"))
+    monkeypatch.setattr(deploy, "build_launchers", lambda checkout: (0, "launchers built"))
     assert deploy.main() == code
-    assert artifact.read_text(encoding="utf-8") == "what uv said \u2502\n"
+    said = artifact.read_text(encoding="utf-8")
+    assert said == "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}\nlaunchers built\n"
     assert ("details in" in capsys.readouterr().out) == bool(code)
