@@ -5,7 +5,7 @@
 # hook and for one whose hooks are all current, so only the next bump of a hook shows whether
 # the group holds it.
 
-request = "Dependabot: a `pre-commit` entry for `/`. It is weekly, has the same assignee, groups minor and patch updates, and leaves majors on their own (d2r-tools #21)."
+request = "Dependabot: a `pre-commit` entry for `/`. It is weekly, has the same assignee, and groups minor and patch updates (d2r-tools #21; since #26 grouped by name, so a hook's major arrives in the group too)."
 symptom = "In the entry's first run Dependabot found nothing for the `minor-and-patch` group and opened ruff-pre-commit v0.16.0 to 0.17.8, a minor bump, as a PR of its own, #22 (2026-12-24)."
 asked = "2026-12-24"
 # Nothing to judge until a hook this project pins next has a minor or patch release. A PR
@@ -22,11 +22,12 @@ min = 1
 [measure.minor_bumps_outside_the_group]
 max = 0
 
-[measure.major_bumps_in_the_group]
-max = 0
+# `major_bumps_in_the_group` is printed and has no bound. #21 promised majors on their own,
+# and no Dependabot setting keeps that: it cannot read the `v` a rev starts with as a version,
+# so neither `update-types` nor `ignore` can tell a hook's major from its minor.
 
 # A bump the group's title counts and its commit message does not show, or shows without a
-# version: it could be a major.
+# version: whether it is the minor this check waits for cannot be told.
 [measure.group_bumps_not_read]
 max = 0
 

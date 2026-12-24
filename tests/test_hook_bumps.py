@@ -3,12 +3,14 @@
 import importlib.util
 import json
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "checks" / "hook_bumps.py"
+CHECK = SCRIPT.with_name("hook-bumps-come-grouped.toml")
 _spec = importlib.util.spec_from_file_location("hook_bumps", SCRIPT)
 assert _spec
 assert _spec.loader
@@ -117,6 +119,14 @@ def _readings(pull: dict[str, Any]) -> dict[str, int]:
 )
 def test_readings_count_each_bump_where_it_came(pull, expected):
     assert _readings(pull) == expected
+
+
+def test_the_check_bounds_every_reading_but_a_major_in_the_group():
+    """Dependabot cannot tell a hook's major from its minor, so no setting keeps one out."""
+    measures = tomllib.loads(CHECK.read_text(encoding="utf-8"))["measure"]
+    readings = set(hook_bumps.readings([], SINCE, OWNER))
+    assert readings - set(measures) == {"major_bumps_in_the_group"}
+    assert set(measures) <= readings
 
 
 def test_main_reads_a_groups_commits_and_prints_each_measure_on_a_line(monkeypatch, capsys):
