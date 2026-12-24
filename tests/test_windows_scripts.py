@@ -1,4 +1,4 @@
-"""The PowerShell lag logger and its report, under `windows/`: each one parses."""
+"""The PowerShell scripts under `windows/`: each one parses."""
 
 import os
 import shutil
@@ -18,8 +18,9 @@ PARSE = (
 )
 
 
-def test_both_scripts_are_here():
-    assert [p.name for p in SCRIPTS] == ["d2r-lag.ps1", "d2r-report.ps1"]
+def test_every_script_is_here():
+    names = ["d2r-lag.ps1", "d2r-report.ps1", "name-startup-entry.ps1"]
+    assert [p.name for p in SCRIPTS] == names
 
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)

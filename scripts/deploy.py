@@ -17,7 +17,8 @@ interpreter, which would then import the new Python's packages. Otherwise the ol
 is moved aside in one rename, and moved back if uv fails.
 
 It also builds the small programs that give the tools their name and icon in Windows'
-Startup apps (`d2r_tools/launchers.py`), when they are not current.
+Startup apps (`d2r_tools/launchers.py`), when they are not current, and points the startup
+entries that still run a tool as Python at them. It adds no entry.
 
 Stdlib only: the caller is the machine's Python.
 
@@ -152,9 +153,20 @@ def build_launchers(checkout: Path, runner: Runner = subprocess.run) -> tuple[in
     return 0, f"deploy: launchers are current in {launchers.folder()}"
 
 
+def name_startup_entries(runner: Runner = subprocess.run) -> tuple[int, str]:
+    """`(exit code, what to say)` for the startup entries that still run a tool as Python."""
+    done = [launchers.name_entries(one, runner) for one in launchers.LAUNCHERS]
+    if whys := [why for why, _ in done if why]:
+        return 1, "FAILED deploy::startup-entries - " + "; ".join(whys)
+    changed = ", ".join(said for _, said in done if said)
+    return 0, f"deploy: startup entries: {changed or 'none runs a tool as Python'}"
+
+
 def main() -> int:
     checkout = main_checkout(REPO_ROOT)
     steps = [deploy(checkout, pinned_python(REPO_ROOT)), build_launchers(checkout)]
+    if steps[-1][0] == 0:  # an entry must never point at a program that was not built
+        steps.append(name_startup_entries())
     code, said = max(c for c, _ in steps), "\n".join(s for _, s in steps)
     ARTIFACT.parent.mkdir(exist_ok=True)
     ARTIFACT.write_text(said + "\n", encoding="utf-8")

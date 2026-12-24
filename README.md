@@ -21,7 +21,8 @@ Global hotkeys drive it. `Ctrl+Alt+N` ends the current run and starts the next,
 - It adds itself to Windows startup on first launch. Untick "Launch at startup" in the tray
   menu to stop that, or switch it off in Windows' Startup apps.
 - `scripts/deploy.py` builds `%LOCALAPPDATA%\D2R Tools\D2R Run Tracker.exe` and
-  `Pointer Link.exe`, which give both tools their name and icon in Startup apps.
+  `Pointer Link.exe`, which give both tools their name and icon in Startup apps, and points
+  the startup entries you already have at them.
 - The game has to run windowed or borderless for the overlay to show on top.
 
 ## Pointer Link

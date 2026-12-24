@@ -19,6 +19,8 @@ from pathlib import Path
 
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 ICONS = Path(__file__).resolve().parent / "icons"
+POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+NAME_ENTRY = Path(__file__).resolve().parents[1] / "windows" / "name-startup-entry.ps1"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -93,3 +95,25 @@ def build(launcher: Launcher, pythonw: Path, runner: Runner = subprocess.run) ->
         return f"building {exe.name} failed: {done.stdout}{done.stderr}"
     stamp.write_text(want, encoding="utf-8")
     return ""
+
+
+def name_entries(launcher: Launcher, runner: Runner = subprocess.run) -> tuple[str, str]:
+    """`(why not, what changed)` for pointing the startup entries that still run this tool
+    through Python at its own program (`windows/name-startup-entry.ps1`)."""
+    argv = [POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"]
+    argv += ["-File", str(NAME_ENTRY), "-Module", launcher.module]
+    argv += ["-Program", str(exe_path(launcher))]
+    try:
+        done = runner(
+            argv,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            creationflags=NO_WINDOW,
+        )
+    except OSError as error:
+        return f"PowerShell could not start: {error}", ""
+    if done.returncode != 0:
+        return f"naming {launcher.title} failed: {done.stdout}{done.stderr}", ""
+    return "", ", ".join(done.stdout.splitlines())
