@@ -160,6 +160,30 @@ def test_the_launchers_start_the_checkouts_own_python(tmp_path, monkeypatch, why
     assert set(built) == {tmp_path / ".venv" / "Scripts" / "pythonw.exe"} and len(built) == 2
 
 
+@pytest.mark.parametrize(
+    ("answers", "code", "words"),
+    [
+        ([("", "named A"), ("", "")], 0, "startup entries: named A"),
+        ([("", ""), ("", "")], 0, "none runs a tool as Python"),
+        ([("denied", ""), ("", "named B")], 1, "FAILED deploy::startup-entries - denied"),
+    ],
+)
+def test_what_naming_the_startup_entries_says(monkeypatch, answers, code, words):
+    left = list(answers)
+    monkeypatch.setattr(deploy.launchers, "name_entries", lambda one, runner: left.pop(0))
+    got, said = deploy.name_startup_entries()
+    assert got == code and words in said
+    assert not left  # both tools were asked
+
+
+def test_no_entry_is_pointed_at_a_program_that_was_not_built(tmp_path, monkeypatch):
+    monkeypatch.setattr(deploy, "ARTIFACT", tmp_path / "logs" / "deploy.log")
+    monkeypatch.setattr(deploy, "main_checkout", lambda tree: tmp_path)
+    monkeypatch.setattr(deploy, "build_launchers", lambda checkout: (1, "no compiler"))
+    monkeypatch.setattr(deploy, "name_startup_entries", lambda: pytest.fail("entries touched"))
+    assert deploy.main() == 1
+
+
 def test_the_install_cannot_edit_the_lockfile():
     assert "--frozen" in deploy.sync_argv("3.14")
 
@@ -175,7 +199,8 @@ def test_main_leaves_what_it_said_in_the_artifact(tmp_path, monkeypatch, capsys,
         lambda checkout, pin: (code, "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}"),
     )
     monkeypatch.setattr(deploy, "build_launchers", lambda checkout: (0, "launchers built"))
+    monkeypatch.setattr(deploy, "name_startup_entries", lambda: (0, "entries named"))
     assert deploy.main() == code
     said = artifact.read_text(encoding="utf-8")
-    assert said == "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}\nlaunchers built\n"
+    assert said == "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}\nlaunchers built\nentries named\n"
     assert ("details in" in capsys.readouterr().out) == bool(code)

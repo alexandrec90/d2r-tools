@@ -1,0 +1,24 @@
+# An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`).
+#
+# Startup apps labels an entry with the title and icon of the program it starts. This reads
+# the entries this PC really has for the two tools, and those two things of each program.
+
+request = "\"D2R Run Tracker\" and \"Pointer Link\" in Settings > Apps > Startup, each with its tray icon (d2r-tools #32)."
+symptom = "Both tools showed in Windows' Startup apps as nameless Python programs, and the owner could not tell which switch was which. After #32 was deployed, both entries on this PC still started pythonw.exe."
+asked = "2026-12-24"
+on = "DESKTOP-900MT6F"
+
+run = ['"{python}" "{checkout}\checks\startup_entries.py"']
+
+# The tracker's own "Launch at startup", which the owner unticks in its tray menu. Unticked,
+# the tracker has no entry to name.
+owner_switch = ['"{python}" "{checkout}\checks\startup_entries.py" --switch']
+
+[measure.tools_with_their_own_name]
+min = 2
+
+[measure.tools_with_their_own_icon]
+min = 2
+
+[measure.entries_shown_as_something_else]
+max = 0
