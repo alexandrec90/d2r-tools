@@ -45,3 +45,20 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # The hook repos `.pre-commit-config.yaml` pins. devkit's own rev is not Dependabot's to
+  # move: the adoption moves it together with the vendored files it is compared against, and
+  # a bump alone is drift. The name is a glob because the updater calls a hook by its URL.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    assignees:
+      - alexandrec90
+    ignore:
+      - dependency-name: "*devkit*"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
