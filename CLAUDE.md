@@ -6,7 +6,7 @@ Small Windows companions for Diablo II Resurrected: run tracker overlay, two-PC 
 
 | Layer | Choice |
 | --- | --- |
-| Language | Python 3.12 |
+| Language | Python 3.14 |
 | Tests | pytest |
 | Lint | ruff |
 

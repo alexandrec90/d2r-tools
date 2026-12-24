@@ -63,7 +63,7 @@ module = ["pystray.*", "PIL.*"]
 ignore_missing_imports = true
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 # The overlays call `ctypes.windll` and `winreg`, which exist only in the Windows stubs.
 platform = "win32"
 warn_unused_ignores = true

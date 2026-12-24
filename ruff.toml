@@ -1,8 +1,16 @@
-target-version = "py312"
+target-version = "py314"
 line-length = 100
 # `.agents/skills/` is generated from `.claude/skills/`; lint the source once.
 extend-exclude = [".agents"]
 force-exclude = true
+
+# Code an older interpreter may still run. From py314 the formatter drops the parentheses
+# in `except (A, B):`, which is a syntax error before 3.14: it would break the package at
+# its own `requires-python` floor, and rewrite the vendored scripts into drift.
+[per-file-target-version]
+"d2r_tools/**/*.py" = "py312"
+"scripts/**/*.py" = "py312"
+".claude/**/*.py" = "py312"
 
 [lint]
 # Correctness and security only. `.claude/rules/engineering.md` is the policy: lint
