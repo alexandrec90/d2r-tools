@@ -169,7 +169,11 @@ def test_main_leaves_what_it_said_in_the_artifact(tmp_path, monkeypatch, capsys,
     artifact = tmp_path / "logs" / "deploy.log"
     monkeypatch.setattr(deploy, "ARTIFACT", artifact)
     monkeypatch.setattr(deploy, "main_checkout", lambda tree: tmp_path)
-    monkeypatch.setattr(deploy, "deploy", lambda checkout, pin: (code, "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}"))
+    monkeypatch.setattr(
+        deploy,
+        "deploy",
+        lambda checkout, pin: (code, "what uv said \N{BOX DRAWINGS LIGHT VERTICAL}"),
+    )
     monkeypatch.setattr(deploy, "build_launchers", lambda checkout: (0, "launchers built"))
     assert deploy.main() == code
     said = artifact.read_text(encoding="utf-8")

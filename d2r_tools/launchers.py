@@ -73,7 +73,14 @@ def build(launcher: Launcher, pythonw: Path, runner: Runner = subprocess.run) ->
         cs.write_text(text, encoding="utf-8-sig")
         try:
             done = runner(
-                [str(CSC), "/nologo", "/target:winexe", f"/win32icon:{icon}", f"/out:{exe}", str(cs)],
+                [
+                    str(CSC),
+                    "/nologo",
+                    "/target:winexe",
+                    f"/win32icon:{icon}",
+                    f"/out:{exe}",
+                    str(cs),
+                ],
                 capture_output=True,
                 encoding="utf-8",
                 errors="replace",
