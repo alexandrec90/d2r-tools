@@ -17,7 +17,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def test_the_checkouts_venv_runs_the_python_devkit_toml_pins():
     """`uv run` uses this checkout's `.venv`, so this is the interpreter every agent session
     here runs. A bare `uv sync` takes any version `requires-python` allows; the pin is
-    `[python] version`, and `worktree.py provision .` rebuilds a `.venv` that drifted."""
+    `[python] version`, and `scripts/deploy.py`, which devkit's local job runs before this
+    tier on every new tip, rebuilds a checkout's `.venv` that the pin has left behind."""
     pinned = tomllib.loads((REPO_ROOT / ".devkit.toml").read_text(encoding="utf-8"))["python"][
         "version"
     ]
