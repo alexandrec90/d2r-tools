@@ -1,9 +1,10 @@
-"""What `checks/hook_bumps.py` counts, on titles and branches Dependabot really wrote."""
+"""What `checks/hook_bumps.py` counts, on titles, branches and messages Dependabot really wrote."""
 
 import importlib.util
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,48 +17,129 @@ _spec.loader.exec_module(hook_bumps)
 
 SINCE = "2026-12-24T00:00:00Z"
 RUFF = "https://github.com/astral-sh/ruff-pre-commit"
+HOOKS = "https://github.com/pre-commit/pre-commit-hooks"
 ALONE = "dependabot/pre_commit/https-/github.com/astral-sh/ruff-pre-commit-0.17.8"
+HOOKS_ALONE = "dependabot/pre_commit/https-/github.com/pre-commit/pre-commit-hooks-6.1.0"
 GROUPED = "dependabot/pre_commit/minor-and-patch-467bc60dd5"
+TWO = "Bump the minor-and-patch group with 2 updates"
+RUFF_LINE = f"Updates `{RUFF}` from v0.16.0 to 0.17.8"
+OWNER = "alexandrec90"
 
 
-def _pull(title: str, branch: str, created: str = "2026-12-24T06:37:50Z") -> dict[str, str]:
-    return {"title": title, "headRefName": branch, "createdAt": created}
-
-
-@pytest.mark.parametrize(
-    ("pull", "bumps", "outside"),
-    [
-        (_pull(f"Bump {RUFF} from v0.16.0 to 0.17.8", ALONE), 1, 1),
-        (_pull(f"Bump {RUFF} from v0.16.0 to 0.17.8 in the minor-and-patch group", GROUPED), 1, 0),
-        (_pull("Bump the minor-and-patch group with 2 updates", GROUPED), 1, 0),
-        (_pull(f"Bump {RUFF} from v0.17.8 to 1.0.0", ALONE), 1, 0),
-        (_pull(f"Bump {RUFF}", ALONE), 1, 1),
-        (_pull(f"Bump {RUFF} from v0.16.0 to 0.17.8", ALONE, "2026-12-23T23:59:59Z"), 0, 0),
-        (_pull("Bump ruff from 0.17.7 to 0.17.8", "dependabot/uv/ruff-0.17.8"), 0, 0),
-        (
-            _pull(
-                "Bump https://github.com/pre-commit/pre-commit-hooks from v6.0.0 to 6.1.0",
-                "dependabot/pre_commit/https-/github.com/pre-commit/pre-commit-hooks-6.1.0",
-            ),
-            0,
-            0,
-        ),
-    ],
-)
-def test_readings_count_the_bumps_and_the_minor_ones_left_out(pull, bumps, outside):
-    assert hook_bumps.readings([pull], SINCE) == {
-        "hook_bump_prs": bumps,
-        "minor_bumps_outside_the_group": outside,
+def _pull(
+    title: str,
+    branch: str,
+    *lines: str,
+    created: str = "2026-12-24T06:37:50Z",
+    assignee: str = OWNER,
+) -> dict[str, Any]:
+    return {
+        "number": 30,
+        "title": title,
+        "headRefName": branch,
+        "createdAt": created,
+        "assignees": [{"login": assignee}] if assignee else [],
+        "message": "\n- [Commits](https://github.com)\n\n".join(lines),
     }
 
 
-def test_main_prints_each_measure_on_a_line(monkeypatch, capsys):
-    pulls = json.dumps([_pull(f"Bump {RUFF} from v0.16.0 to 0.17.8", ALONE)])
-    monkeypatch.setattr(
-        hook_bumps.subprocess,
-        "run",
-        lambda argv, **_: subprocess.CompletedProcess(argv, 0, stdout=pulls),
-    )
-    monkeypatch.setattr("sys.argv", ["hook_bumps.py", "--since", SINCE])
+def _readings(pull: dict[str, Any]) -> dict[str, int]:
+    """The measures that are not 0."""
+    found = hook_bumps.readings([pull], SINCE, OWNER)
+    assert set(found) == {
+        "minor_bumps_in_the_group",
+        "minor_bumps_outside_the_group",
+        "major_bumps_in_the_group",
+        "group_bumps_not_read",
+        "hook_prs_not_assigned",
+    }
+    return {name: value for name, value in found.items() if value}
+
+
+@pytest.mark.parametrize(
+    ("pull", "expected"),
+    [
+        pytest.param(
+            _pull(f"Bump {RUFF} from v0.16.0 to 0.17.8", ALONE),
+            {"minor_bumps_outside_the_group": 1},
+            id="minor-alone",
+        ),
+        pytest.param(
+            _pull(f"Bump {HOOKS} from v6.0.0 to 6.1.0", HOOKS_ALONE),
+            {"minor_bumps_outside_the_group": 1},
+            id="minor-of-pre-commit-hooks-alone",
+        ),
+        pytest.param(
+            _pull(f"Bump {RUFF}", ALONE), {"minor_bumps_outside_the_group": 1}, id="alone-unread"
+        ),
+        pytest.param(_pull(f"Bump {RUFF} from v0.17.8 to 1.0.0", ALONE), {}, id="major-alone"),
+        pytest.param(
+            _pull(f"Bump {RUFF} from v0.16.0 to 0.17.8 in the minor-and-patch group", GROUPED),
+            {"minor_bumps_in_the_group": 1},
+            id="group-of-one",
+        ),
+        pytest.param(
+            _pull(TWO, GROUPED, RUFF_LINE, f"Updates `{HOOKS}` from v6.0.0 to 6.0.1"),
+            {"minor_bumps_in_the_group": 2},
+            id="group-of-minors",
+        ),
+        pytest.param(
+            _pull(TWO, GROUPED, RUFF_LINE, f"Updates `{HOOKS}` from v6.0.0 to 7.0.0"),
+            {"minor_bumps_in_the_group": 1, "major_bumps_in_the_group": 1},
+            id="major-in-the-group",
+        ),
+        pytest.param(
+            _pull(TWO, GROUPED, RUFF_LINE),
+            {"minor_bumps_in_the_group": 1, "group_bumps_not_read": 1},
+            id="group-bump-missing-from-the-message",
+        ),
+        pytest.param(
+            _pull(TWO, GROUPED, RUFF_LINE, f"Updates `{HOOKS}` from 7cee1b4f to 7e092b82"),
+            {"minor_bumps_in_the_group": 1, "group_bumps_not_read": 1},
+            id="group-bump-without-a-version",
+        ),
+        pytest.param(
+            _pull(f"Bump {RUFF} from v0.17.8 to 1.0.0", ALONE, assignee=""),
+            {"hook_prs_not_assigned": 1},
+            id="not-assigned",
+        ),
+        pytest.param(
+            _pull(f"Bump {RUFF} from v0.16.0 to 0.17.8", ALONE, created="2026-12-23T23:59:59Z"),
+            {},
+            id="before-since",
+        ),
+        pytest.param(
+            _pull("Bump ruff from 0.17.7 to 0.17.8", "dependabot/uv/ruff-0.17.8"),
+            {},
+            id="another-ecosystem",
+        ),
+    ],
+)
+def test_readings_count_each_bump_where_it_came(pull, expected):
+    assert _readings(pull) == expected
+
+
+def test_main_reads_a_groups_commits_and_prints_each_measure_on_a_line(monkeypatch, capsys):
+    rows = [_pull(TWO, GROUPED), _pull(f"Bump {RUFF} from v0.17.8 to 1.0.0", ALONE)]
+    for row in rows:
+        del row["message"]
+    body = f"{RUFF_LINE}\n\nUpdates `{HOOKS}` from v6.0.0 to 6.1.0\n"
+    asked = []
+
+    def run(argv, **_):
+        asked.append(argv[:4])
+        answer = rows if argv[2] == "list" else {"commits": [{"messageBody": body}]}
+        return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(answer))
+
+    monkeypatch.setattr(hook_bumps.subprocess, "run", run)
+    monkeypatch.setattr("sys.argv", ["hook_bumps.py", "--since", SINCE, "--assignee", OWNER])
     hook_bumps.main()
-    assert capsys.readouterr().out == "hook_bump_prs = 1\nminor_bumps_outside_the_group = 1\n"
+    assert [argv[2] for argv in asked] == ["list", "view"]
+    assert asked[1][3] == "30"
+    assert capsys.readouterr().out.splitlines() == [
+        "minor_bumps_in_the_group = 2",
+        "minor_bumps_outside_the_group = 0",
+        "major_bumps_in_the_group = 0",
+        "group_bumps_not_read = 0",
+        "hook_prs_not_assigned = 0",
+    ]

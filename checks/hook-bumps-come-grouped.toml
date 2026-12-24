@@ -1,21 +1,34 @@
 # An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`).
 #
-# Reads the PRs Dependabot really opened on this repository. Its log says "Nothing to
-# update" for a group that matches no hook and for one whose hooks are all current, so only
-# the next bump of a hook shows whether the group holds it.
+# Reads every hook bump in the PRs Dependabot really opened on this repository, of every hook
+# and inside the group PRs too. Its log says "Nothing to update" for a group that matches no
+# hook and for one whose hooks are all current, so only the next bump of a hook shows whether
+# the group holds it.
 
 request = "Dependabot: a `pre-commit` entry for `/`. It is weekly, has the same assignee, groups minor and patch updates, and leaves majors on their own (d2r-tools #21)."
 symptom = "In the entry's first run Dependabot found nothing for the `minor-and-patch` group and opened ruff-pre-commit v0.16.0 to 0.17.8, a minor bump, as a PR of its own, #22 (2026-12-24)."
 asked = "2026-12-24"
-# Nothing to judge until a hook this project pins next has a release.
-case = "hook_bump_prs"
+# Nothing to judge until a hook this project pins next has a minor or patch release. A PR
+# with only a major in it does not count, and a minor that comes alone is a fail at once.
+case = "minor_bumps_in_the_group"
 
 run = [
-  '"{python}" "{checkout}\checks\hook_bumps.py" --since 2026-12-24T09:00:00Z',
+  '"{python}" "{checkout}\checks\hook_bumps.py" --since 2026-12-24T09:00:00Z --assignee alexandrec90',
 ]
 
-[measure.hook_bump_prs]
+[measure.minor_bumps_in_the_group]
 min = 1
 
 [measure.minor_bumps_outside_the_group]
+max = 0
+
+[measure.major_bumps_in_the_group]
+max = 0
+
+# A bump the group's title counts and its commit message does not show, or shows without a
+# version: it could be a major.
+[measure.group_bumps_not_read]
+max = 0
+
+[measure.hook_prs_not_assigned]
 max = 0

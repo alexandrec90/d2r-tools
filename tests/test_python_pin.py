@@ -56,7 +56,9 @@ def test_dependabot_moves_the_hooks_but_not_devkits_own_rev():
 
 
 def test_dependabot_groups_the_hooks_by_name():
-    """`update-types` matches no rev that starts with `v`, so #22 came outside the group."""
+    """`update-types` matches no rev that starts with `v`, so #22 came outside the group. A
+    hook left out by name has its minors come alone too."""
     group = _hooks_entry().partition("groups:")[2]
     assert "update-types:" not in group
+    assert "exclude-patterns:" not in group
     assert re.search(r'^ +patterns:\n +- "\*"$', group, flags=re.M)

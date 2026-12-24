@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Count Dependabot's `pre-commit` PRs, and the minor or patch ones outside the group.
+"""Count the hook bumps Dependabot opened, by size and by whether they came in the group.
 
 Run by `checks/hook-bumps-come-grouped.toml`, under the machine's Python: stdlib only.
 
-`pre-commit-hooks` is not counted. `.github/dependabot.yml` keeps it out of the group on
-purpose, because its releases are mostly majors.
+A PR of one hook names its versions in the title. A group's title gives only a count, so its
+bumps are read from the commit message, one `Updates ... from ... to ...` line each; the PR's
+own text can be cut short by long release notes.
 
 Usage:
-    python checks/hook_bumps.py --since 2026-12-24T09:00:00Z
+    python checks/hook_bumps.py --since 2026-12-24T09:00:00Z --assignee alexandrec90
 """
 
 from __future__ import annotations
@@ -17,47 +18,79 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BRANCH = "dependabot/pre_commit/"
 GROUP_BRANCH = BRANCH + "minor-and-patch-"
-ALONE_ON_PURPOSE = "/pre-commit-hooks "
-_VERSIONS = re.compile(r" from v?(\d+)\S* to v?(\d+)")
+_IN_TITLE = re.compile(r" from (\S+) to (\S+)")
+_IN_MESSAGE = re.compile(r"^Updates `[^`]+` from (\S+) to (\S+)\s*$", re.MULTILINE)
+_COUNT = re.compile(r" with (\d+) updates?\b")
+_MAJOR = re.compile(r"v?(\d+)\.\d")
 
 
-def readings(pulls: list[dict[str, str]], since: str) -> dict[str, int]:
-    """The two measures, from `gh pr list` rows created at or after `since` (UTC ISO)."""
-    bumps = [
+def is_major(old: str, new: str) -> bool | None:
+    """Whether `old` to `new` changes the major version; None when either is no version."""
+    before, after = _MAJOR.match(old), _MAJOR.match(new)
+    return before[1] != after[1] if before and after else None
+
+
+def is_group(pull: dict[str, Any]) -> bool:
+    return pull["headRefName"].startswith(GROUP_BRANCH)
+
+
+def hook_pulls(pulls: list[dict[str, Any]], since: str) -> list[dict[str, Any]]:
+    """The `pre-commit` PRs among `gh pr list` rows, created at or after `since` (UTC ISO)."""
+    return [
         pull
         for pull in pulls
-        if pull["headRefName"].startswith(BRANCH)
-        and pull["createdAt"] >= since
-        and ALONE_ON_PURPOSE not in pull["title"]
+        if pull["headRefName"].startswith(BRANCH) and pull["createdAt"] >= since
     ]
-    outside = 0
-    for pull in bumps:
-        if pull["headRefName"].startswith(GROUP_BRANCH):
+
+
+def readings(pulls: list[dict[str, Any]], since: str, assignee: str) -> dict[str, int]:
+    """Every measure, from `gh pr list` rows; a group's also has its commits' `message`."""
+    grouped = alone = majors = unread = unassigned = 0
+    for pull in hook_pulls(pulls, since):
+        unassigned += assignee not in [person["login"] for person in pull["assignees"]]
+        titled = _IN_TITLE.findall(pull["title"])
+        if not is_group(pull):
+            # A title with no versions to read counts too: it is outside the group, and a
+            # check that cannot tell must not pass.
+            alone += not (titled and is_major(*titled[0]))
             continue
-        versions = _VERSIONS.search(pull["title"])
-        # A title with no versions to read counts too: it is outside the group, and a
-        # check that cannot tell must not pass.
-        outside += versions is None or versions[1] == versions[2]
-    return {"hook_bump_prs": len(bumps), "minor_bumps_outside_the_group": outside}
+        sizes = [is_major(*bump) for bump in _IN_MESSAGE.findall(pull["message"]) or titled]
+        count = _COUNT.search(pull["title"])
+        grouped += sizes.count(False)
+        majors += sizes.count(True)
+        unread += sizes.count(None) + max(0, int(count[1] if count else 1) - len(sizes))
+    return {
+        "minor_bumps_in_the_group": grouped,
+        "minor_bumps_outside_the_group": alone,
+        "major_bumps_in_the_group": majors,
+        "group_bumps_not_read": unread,
+        "hook_prs_not_assigned": unassigned,
+    }
+
+
+def _gh(*argv: str) -> Any:
+    done = subprocess.run(
+        ["gh", *argv], cwd=REPO_ROOT, capture_output=True, encoding="utf-8", check=True
+    )
+    return json.loads(done.stdout)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--since", required=True, help="count PRs created from this UTC time on")
-    since = parser.parse_args().since
-    argv = ["gh", "pr", "list", "--state", "all", "--author", "app/dependabot", "--limit", "200"]
-    done = subprocess.run(
-        [*argv, "--json", "title,headRefName,createdAt"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        encoding="utf-8",
-        check=True,
-    )
-    for name, value in readings(json.loads(done.stdout), since).items():
+    parser.add_argument("--assignee", required=True, help="the login every PR must be assigned to")
+    args = parser.parse_args()
+    listing = ["pr", "list", "--state", "all", "--author", "app/dependabot", "--limit", "200"]
+    pulls = _gh(*listing, "--json", "number,title,headRefName,createdAt,assignees")
+    for pull in filter(is_group, hook_pulls(pulls, args.since)):
+        commits = _gh("pr", "view", str(pull["number"]), "--json", "commits")["commits"]
+        pull["message"] = "\n".join(commit["messageBody"] for commit in commits)
+    for name, value in readings(pulls, args.since, args.assignee).items():
         print(f"{name} = {value}")
 
 
