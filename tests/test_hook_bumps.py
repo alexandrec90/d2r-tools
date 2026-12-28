@@ -129,6 +129,59 @@ def test_the_check_bounds_every_reading_but_a_major_in_the_group():
     assert set(measures) <= readings
 
 
+def _gh_answers(monkeypatch, *answers: tuple[int, str, str]) -> list[float]:
+    """Have `gh` give each `(exit code, stdout, stderr)` in turn, as `subprocess.run` would;
+    the pauses taken between them are returned."""
+    left = list(answers)
+    pauses: list[float] = []
+
+    def run(argv, check=False, **_):
+        done = subprocess.CompletedProcess(argv, *left.pop(0))
+        if check:
+            done.check_returncode()
+        return done
+
+    monkeypatch.setattr(hook_bumps.subprocess, "run", run)
+    monkeypatch.setattr("time.sleep", pauses.append)
+    monkeypatch.setattr("sys.argv", ["hook_bumps.py", "--since", SINCE, "--assignee", OWNER])
+    return pauses
+
+
+def test_a_gh_that_fails_once_is_asked_again(monkeypatch, capsys):
+    """2026-12-28T13:42: one failed `gh pr list` turned the check red; the next one answered."""
+    pauses = _gh_answers(monkeypatch, (1, "", "HTTP 502: Bad Gateway\n"), (0, "[]", ""))
+    hook_bumps.main()
+    assert pauses == [hook_bumps.PAUSES[0]]
+    assert "minor_bumps_outside_the_group = 0" in capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("said", "reported"),
+    [
+        (
+            "GraphQL: API rate limit already exceeded for user ID 1.\n",
+            "GraphQL: API rate limit already exceeded for user ID 1.",
+        ),
+        ("error connecting to api.github.com\ncheck it\n", "error connecting to api.github.com"),
+        ("", "no output"),
+    ],
+)
+def test_a_gh_that_keeps_failing_ends_the_check_on_its_own_words(
+    monkeypatch, capsys, said, reported
+):
+    """devkit reports the last line printed, and holds the check where that is a rate limit."""
+    tries = len(hook_bumps.PAUSES) + 1
+    pauses = _gh_answers(monkeypatch, *[(1, "", said)] * tries)
+    with pytest.raises(SystemExit) as stopped:
+        hook_bumps.main()
+    message = str(stopped.value)
+    assert message.startswith(f"gh pr list failed {tries} times, last with exit 1: ")
+    assert reported in message
+    assert "\n" not in message
+    assert pauses == list(hook_bumps.PAUSES)
+    assert capsys.readouterr().out == ""
+
+
 def test_main_reads_a_groups_commits_and_prints_each_measure_on_a_line(monkeypatch, capsys):
     rows = [_pull(TWO, GROUPED), _pull(f"Bump {RUFF} from v0.17.8 to 1.0.0", ALONE)]
     for row in rows:
