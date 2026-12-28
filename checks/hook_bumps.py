@@ -17,10 +17,15 @@ import argparse
 import json
 import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# Seconds to wait before asking a `gh` that failed again. Every call here only reads, so any
+# failure is worth another try; together they stay well inside the check's five minutes.
+PAUSES = (5.0, 30.0)
 BRANCH = "dependabot/pre_commit/"
 GROUP_BRANCH = BRANCH + "minor-and-patch-"
 _IN_TITLE = re.compile(r" from (\S+) to (\S+)")
@@ -74,10 +79,19 @@ def readings(pulls: list[dict[str, Any]], since: str, assignee: str) -> dict[str
 
 
 def _gh(*argv: str) -> Any:
-    done = subprocess.run(
-        ["gh", *argv], cwd=REPO_ROOT, capture_output=True, encoding="utf-8", check=True
-    )
-    return json.loads(done.stdout)
+    """What `gh` answered. When it fails every time, exit on one line that ends in its words:
+    the check reports only the last line printed, and an exit code alone names no cause."""
+    for pause in (*PAUSES, None):
+        done = subprocess.run(
+            ["gh", *argv], cwd=REPO_ROOT, capture_output=True, encoding="utf-8", check=False
+        )
+        if done.returncode == 0:
+            return json.loads(done.stdout)
+        if pause is not None:
+            time.sleep(pause)
+    said = " ".join(done.stderr.split()) or "no output"
+    asked = " ".join(["gh", *argv[:2]])
+    sys.exit(f"{asked} failed {len(PAUSES) + 1} times, last with exit {done.returncode}: {said}")
 
 
 def main() -> None:
